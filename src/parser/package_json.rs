@@ -58,7 +58,7 @@ impl PackageJsonParser {
 
     /// Parse npm alias format: npm:package@version or npm:@scope/package@version
     /// Returns (actual_package_name, version)
-    fn parse_npm_alias(value: &str) -> Option<(String, String)> {
+    pub(crate) fn parse_npm_alias(value: &str) -> Option<(String, String)> {
         let rest = value.strip_prefix("npm:")?;
 
         // Handle scoped packages: @scope/package@version

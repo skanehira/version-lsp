@@ -1,5 +1,6 @@
 //! pnpm-workspace.yaml catalog parser
 
+use crate::parser::package_json::PackageJsonParser;
 use crate::parser::traits::{ParseError, Parser};
 use crate::parser::types::{PackageInfo, RegistryType};
 use tracing::warn;
@@ -147,9 +148,18 @@ impl PnpmWorkspaceParser {
             (start_offset, end_offset, start_point.column)
         };
 
+        // Check for npm alias format: npm:package@version or npm:@scope/package@version
+        let (name, version) = if let Some((alias_name, alias_version)) =
+            PackageJsonParser::parse_npm_alias(version)
+        {
+            (alias_name, alias_version)
+        } else {
+            (name, version.to_string())
+        };
+
         Some(PackageInfo {
             name,
-            version: version.to_string(),
+            version,
             commit_hash: None,
             registry_type: RegistryType::PnpmCatalog,
             start_offset: adjusted_start,
@@ -335,5 +345,27 @@ catalog:
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].name, "react");
         assert_eq!(result[0].version, "^18.2.0");
+    }
+
+    #[test]
+    fn parse_extracts_npm_alias_entries() {
+        let parser = PnpmWorkspaceParser;
+        let content = r#"catalog:
+  vite: npm:@voidzero-dev/vite-plus-core@latest
+  rolldown: "npm:rolldown-vite@^7.2.2"
+  npa: npm:npm-package-arg
+"#;
+        let result = parser.parse(content).unwrap();
+        assert_eq!(result.len(), 3);
+
+        assert_eq!(result[0].name, "@voidzero-dev/vite-plus-core");
+        assert_eq!(result[0].version, "latest");
+        assert_eq!(result[0].registry_type, RegistryType::PnpmCatalog);
+
+        assert_eq!(result[1].name, "rolldown-vite");
+        assert_eq!(result[1].version, "^7.2.2");
+
+        assert_eq!(result[2].name, "npm-package-arg");
+        assert_eq!(result[2].version, "latest");
     }
 }
